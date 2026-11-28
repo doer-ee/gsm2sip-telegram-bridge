@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+import base64
+import json
+import re
+import socket
+import sys
+
+
+def get_full(name):
+    # AGI expects an Asterisk expression here; without ${...}, Asterisk
+    # returns the function text itself instead of evaluating MESSAGE(...).
+    expression = name if name.startswith("${") else "${%s}" % name
+    sys.stdout.write("GET FULL VARIABLE %s\n" % expression)
+    sys.stdout.flush()
+    line = sys.stdin.readline().rstrip("\r\n")
+    if line == "200 result=0":
+        return ""
+    match = re.fullmatch(r"200 result=1 \((.*)\)", line)
+    if match is None:
+        raise RuntimeError("Unexpected Asterisk AGI response for %s" % name)
+    return match.group(1)
+
+
+env = {}
+while True:
+    line = sys.stdin.readline()
+    if not line or line in ("\n", "\r\n"):
+        break
+    if ":" in line:
+        key, value = line.rstrip("\r\n").split(":", 1)
+        env[key.strip()] = value.strip()
+
+# AGI responses are newline-delimited. Encode inside Asterisk, before the
+# body crosses that boundary, so SMS line breaks cannot shift header reads.
+body_wire = get_full("${BASE64_ENCODE(${MESSAGE(body)})}")
+body = base64.b64decode(body_wire, validate=True).decode("utf-8")
+sender = get_full("MESSAGE_DATA(X-SMS-From)") or get_full("MESSAGE(from)")
+receiver = get_full("MESSAGE_DATA(X-SMS-To)") or get_full("MESSAGE(to)")
+slot = get_full("MESSAGE_DATA(X-SMS-Sim-Slot)")
+received = get_full("MESSAGE_DATA(X-SMS-Received)")
+sms_id = get_full("MESSAGE_DATA(X-SMS-Id)")
+event = get_full("MESSAGE_DATA(X-SMS-Event)")
+status = get_full("MESSAGE_DATA(X-SMS-Status)")
+reason = get_full("MESSAGE_DATA(X-SMS-Reason)")
+
+item = {
+    "type": "status" if event else "inbound",
+    "sender": sender,
+    "receiver": receiver,
+    "sim_slot": slot,
+    "received_at": received,
+    "body": body,
+    "sms_id": sms_id,
+    "event": event,
+    "status": status,
+    "reason": reason,
+}
+
+try:
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.settimeout(8)
+    sock.connect("/run/sms-telegram.sock")
+    sock.sendall((json.dumps(item, ensure_ascii=False) + "\n").encode("utf-8"))
+    reply = sock.recv(64).strip()
+    if reply != b"200":
+        raise RuntimeError("bridge did not durably accept message (%s)" % reply.decode("ascii", "replace"))
+    sock.close()
+except Exception as exc:
+    sys.stderr.write("sms-telegram AGI: %s\n" % exc)

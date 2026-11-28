@@ -1,0 +1,4 @@
+# Install outside Git as /etc/sms-telegram/bridge.conf, owner root, mode 0600.
+TELEGRAM_BOT_TOKEN=replace-with-bot-token
+TELEGRAM_CHAT_ID=replace-with-your-numeric-private-chat-id
+ASTERISK_AMI_SECRET=replace-with-a-strong-local-ami-secret

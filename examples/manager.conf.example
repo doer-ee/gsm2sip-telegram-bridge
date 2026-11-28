@@ -1,0 +1,7 @@
+; Add as a local AMI account. Keep AMI inaccessible from the Internet.
+[sms_telegram]
+secret = replace-with-the-same-ami-secret
+deny = 0.0.0.0/0.0.0.0
+permit = 127.0.0.1/255.255.255.255
+read = message
+write = message

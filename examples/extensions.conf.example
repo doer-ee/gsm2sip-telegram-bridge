@@ -1,0 +1,6 @@
+; Assign this message_context only to the authenticated GSM2SIP endpoint.
+[gsm2sip-sms]
+exten => _+X.,1,AGI(sms-telegram-in.agi)
+ same => n,Hangup()
+exten => _X.,1,AGI(sms-telegram-in.agi)
+ same => n,Hangup()
