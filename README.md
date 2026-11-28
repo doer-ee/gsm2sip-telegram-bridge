@@ -51,3 +51,7 @@ sudo systemctl status --no-pager sms-telegram
 Run `./tests/run.sh` on a development machine. It uses synthetic numbers and messages, an isolated SQLite database, and fake network calls. It does not send SMS or access Telegram. It covers AGI framing and Unicode, early and duplicate receipts, failed or late delivery events, and genuine incoming SMS containing JSON.
 
 Store the bot token and AMI secret outside the repository. Back up the state database securely using SQLite's online backup or snapshot the entire database consistently with WAL; don't upload it or its journal. Pending inbox deliveries can replay after a restart; a submitted Telegram reply with the same message ID is not dispatched again automatically. A crash between recording a reply and submitting it can leave it unsent, so check the result before manually retrying. Release and setup instructions do not retroactively change old Telegram messages.
+
+## License
+
+[MIT](LICENSE)
